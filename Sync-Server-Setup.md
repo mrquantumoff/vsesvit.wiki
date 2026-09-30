@@ -36,7 +36,7 @@ Then look at one of the provider's access tokens. A JWT is three base64url parts
 
 ## 2. Run the server
 
-The image is `ghcr.io/mrquantumoff/vsesvit-sync-server`. Tags are `latest` for main and a version such as `0.1.0` for each release. It listens on port 8080 and runs as an unprivileged user.
+The image is `ghcr.io/mrquantumoff/vsesvit-sync-server`. Tags are `latest` for main and a version such as `0.2.0` for each release. It listens on port 8080 and runs as an unprivileged user.
 
 ### With SQLite
 
@@ -48,7 +48,7 @@ docker run -d --name vsesvit-sync --restart unless-stopped \
   -v vsesvit-sync:/data \
   -e OIDC_ISSUER=<your issuer URL> \
   -e OIDC_CLIENT_ID=<your client id> \
-  ghcr.io/mrquantumoff/vsesvit-sync-server:0.1.0
+  ghcr.io/mrquantumoff/vsesvit-sync-server:0.2.0
 ```
 
 ### With Postgres
