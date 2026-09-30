@@ -7,9 +7,11 @@ This page explains how a browser signs in to a sync server, and what the server 
 3. It starts listening on the first free redirect port.
 4. It opens the provider's sign-in page in a new tab. The request uses the authorization code flow with PKCE (RFC 7636) and a random `state`.
 5. The provider sends the tab back to `http://127.0.0.1:<port>/callback`. The browser checks `state` and trades the code and its PKCE verifier for tokens. This follows RFC 8252, the standard for native apps.
-6. The access and refresh tokens are kept in the profile. The browser refreshes the access token shortly before it expires, and again if the server refuses it. If the provider refuses the refresh token, Settings asks the user to sign in again.
+6. The access and refresh tokens are kept in the profile, encrypted with a per-profile key that the OS protects (see [[Using sync|Using-Sync#where-your-sign-in-is-kept]]). The browser refreshes the access token shortly before it expires, and again if the server refuses it. If the provider refuses the refresh token, Settings asks the user to sign in again.
 
 Signing out forgets the account on that device, and asks the provider to revoke the refresh token if it offers a revocation endpoint.
+
+The sync when the browser quits never refreshes tokens. The browser gives it at most 3 seconds, and a refresh abandoned halfway would lose the new refresh token and sign the device out. So when the access token is about to expire, that final sync doesn't run.
 
 ## The server
 

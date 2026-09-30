@@ -48,7 +48,7 @@ Each account may store up to [`MAX_ACCOUNT_BYTES`](Sync-Server-Configuration#max
 
 ## Deleting an account's data
 
-A client with the user's token can call `DELETE /v1/account`. That deletes all of the account's records and resets its usage to zero. The account row stays, and its sequence counter keeps counting, so every device's cursors stay valid and later uploads reach all of them. Devices keep their own copies, but upload only what changes from then on. To put everything back on the server, sign out and back in on a device.
+A user can do this from Settings, then Sync, then **Delete Data on Server…**, which also signs that device out. Any client with the user's token can also call `DELETE /v1/account`. That deletes all of the account's records and resets its usage to zero. The account row stays, and its sequence counter keeps counting, so every device's cursors stay valid and later uploads reach all of them. Devices keep their own copies, but upload only what changes from then on. To put everything back on the server, sign out and back in on a device.
 
 ## Logs
 

@@ -1,5 +1,8 @@
 **[[Home]]**
 
+**Sync**
+- [[Using sync|Using-Sync]]
+
 **Sync server**
 - [[Setup|Sync-Server-Setup]]
 - [[Configuration|Sync-Server-Configuration]]
