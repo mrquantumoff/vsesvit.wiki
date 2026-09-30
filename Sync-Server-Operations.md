@@ -9,9 +9,31 @@ Every stored write takes the account's next sequence number, and a download list
 
 ## Upgrades
 
-To upgrade, pull the new image and restart the container. With the default `RUN_MIGRATIONS=true`, the server applies new migrations at startup and logs each one. On Postgres, each migration runs in a transaction, and on SQLite too, so a crash can't leave one half applied.
+To upgrade, pull the new image and restart the container. To have that happen by itself after each release, see [Redeploying on release](#redeploying-on-release). With the default `RUN_MIGRATIONS=true`, the server applies new migrations at startup and logs each one. On Postgres, each migration runs in a transaction, and on SQLite too, so a crash can't leave one half applied.
 
 To migrate separately, set `RUN_MIGRATIONS=false` and run the migration CLI first. The server then refuses to start until nothing is pending.
+
+## Redeploying on release
+
+The repository's workflow can tell your deployment when a release is out. After it publishes `ghcr.io/mrquantumoff/vsesvit-sync-server:X.Y.Z` for a `sync-server-vX.Y.Z` tag, it sends a POST to the repository secret `SYNC_SERVER_UPDATE_WEBHOOK_URL`. It skips prereleases such as `-rc.1` and pushes to main. The request body looks like this:
+
+```json
+{"image": "ghcr.io/mrquantumoff/vsesvit-sync-server:X.Y.Z", "version": "X.Y.Z"}
+```
+
+If the secret `SYNC_SERVER_UPDATE_WEBHOOK_TOKEN` is set, it's sent as `Authorization: Bearer <token>`. Point the URL at your deployment's redeploy hook:
+
+- **Watchtower.** Run it with `WATCHTOWER_HTTP_API_UPDATE=true` and `WATCHTOWER_HTTP_API_TOKEN=<token>`. Use `https://<host>/v1/update` as the URL and the same token. Watchtower then pulls the tag the container runs (`latest`, say) and recreates it.
+- **Portainer, Dokploy, Coolify and similar.** Use the stack's or service's redeploy webhook URL. Leave the token unset unless the hook wants one.
+
+Set the secrets with:
+
+```bash
+gh secret set SYNC_SERVER_UPDATE_WEBHOOK_URL --repo mrquantumoff/vsesvit
+gh secret set SYNC_SERVER_UPDATE_WEBHOOK_TOKEN --repo mrquantumoff/vsesvit
+```
+
+Hooks that redeploy a fixed tag need the container on `latest`. The release's own tag is only in the body.
 
 ## Backups
 

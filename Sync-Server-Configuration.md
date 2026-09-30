@@ -3,6 +3,7 @@ The server reads its settings from environment variables, or from a `.env` file 
 | Variable | Default |
 |---|---|
 | [`DATABASE_URL`](#database_url) | `sqlite://vsesvit-sync.db?mode=rwc`; in the image, `sqlite:///data/vsesvit-sync.db?mode=rwc` |
+| [`DATABASE_MAX_CONNECTIONS`](#database_max_connections) | `10` |
 | [`RUN_MIGRATIONS`](#run_migrations) | `true` |
 | [`BIND_ADDRESS`](#bind_address) | `0.0.0.0:8080` |
 | [`OIDC_ISSUER`](#oidc_issuer) | required |
@@ -27,6 +28,12 @@ The database, as a URL. Its scheme picks the backend:
 - `postgres://user:password@host:5432/database` for Postgres.
 
 For SQLite, the server turns on WAL mode.
+
+For Postgres in another container, use its container or compose service name as the host, and the port Postgres listens on inside that container (usually 5432), not one published on the host. For example, `postgres://vsesvit:<password>@maindb:5432/vsesvit` for a container named `maindb` on the same Docker network. Percent-encode special characters in the password (`@` is `%40`). The database must exist, and the user needs the right to create tables in it; making the user the database's owner does that. `?sslmode=require` asks for TLS.
+
+### `DATABASE_MAX_CONNECTIONS`
+
+The most connections the server opens to the database, 1 to 1000. It opens them as requests need them and closes idle ones. On a Postgres shared with other services, or when the server's role has a connection limit (`ALTER ROLE … CONNECTION LIMIT`), keep this below that limit. Otherwise Postgres refuses connections with `too many connections for role`, and the server reports `pool timed out while waiting for an open connection`.
 
 ### `RUN_MIGRATIONS`
 

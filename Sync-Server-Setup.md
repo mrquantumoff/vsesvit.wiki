@@ -36,7 +36,7 @@ Then look at one of the provider's access tokens. A JWT is three base64url parts
 
 ## 2. Run the server
 
-The image is `ghcr.io/mrquantumoff/vsesvit-sync-server`. Tags are `latest` for main and a version such as `0.2.0` for each release. It listens on port 8080 and runs as an unprivileged user.
+The image is `ghcr.io/mrquantumoff/vsesvit-sync-server`. Tags are `latest` for main and a version such as `0.2.0` for each release. It's a small Alpine image with a statically linked server. It listens on port 8080 and runs as an unprivileged user.
 
 ### With SQLite
 
