@@ -23,7 +23,7 @@ On each request, the server takes the bearer token and does the following:
 
 ### Why userinfo, and not a local JWT check
 
-Every OpenID Connect provider's userinfo answers the same way. It accepts opaque tokens and JWTs alike, it refuses revoked tokens, and its `sub` is the stable user id. Quadrant ID needs this in particular. Its access tokens are JWTs, but their `sub` holds the granted scopes, and the user's id appears only in the ID token and in userinfo.
+Every OpenID Connect provider's userinfo answers the same way. It accepts opaque tokens and JWTs alike, it refuses revoked tokens, and its `sub` is the stable user id. A local JWT check can't promise any of that. An access token's own `sub` need not be the user: some providers put the granted scopes there, and the user's id appears only in the ID token and in userinfo. Signing keys and claim names also vary from one provider to another.
 
 The claims in step 2 are read without checking the token's signature. That's safe because of step 4: a token edited to name a different client no longer matches its signature, so the provider's userinfo refuses it.
 

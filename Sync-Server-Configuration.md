@@ -5,7 +5,7 @@ The server reads its settings from environment variables, or from a `.env` file 
 | [`DATABASE_URL`](#database_url) | `sqlite://vsesvit-sync.db?mode=rwc`; in the image, `sqlite:///data/vsesvit-sync.db?mode=rwc` |
 | [`RUN_MIGRATIONS`](#run_migrations) | `true` |
 | [`BIND_ADDRESS`](#bind_address) | `0.0.0.0:8080` |
-| [`OIDC_ISSUER`](#oidc_issuer) | `https://api.usequadrant.dev` |
+| [`OIDC_ISSUER`](#oidc_issuer) | required |
 | [`OIDC_CLIENT_ID`](#oidc_client_id) | required |
 | [`OIDC_SCOPES`](#oidc_scopes) | `openid profile` |
 | [`OIDC_REDIRECT_URIS`](#oidc_redirect_uris) | `http://127.0.0.1:47801/callback` … `47805` |
@@ -46,7 +46,7 @@ The address and port to listen on. Put a reverse proxy with HTTPS in front of th
 
 ### `OIDC_ISSUER`
 
-The provider's issuer URL, exactly as its `/.well-known/openid-configuration` states it. It must use HTTPS. The one exception is plain HTTP on `localhost` or a loopback IP, for a provider you run on the same machine. The userinfo endpoint named in the discovery document must follow the same rule. The server fetches discovery on the first request that needs it, not at startup, so a provider that is down doesn't stop the server from starting.
+Required. The provider's issuer URL, exactly as its `/.well-known/openid-configuration` states it. There is no default: which provider signs people in is always your choice. [[Sync server setup|Sync-Server-Setup#find-your-issuer-url]] shows how to find it. It must use HTTPS. The one exception is plain HTTP on `localhost` or a loopback IP, for a provider you run on the same machine. The userinfo endpoint named in the discovery document must follow the same rule. The server fetches discovery on the first request that needs it, not at startup, so a provider that is down doesn't stop the server from starting.
 
 ### `OIDC_CLIENT_ID`
 

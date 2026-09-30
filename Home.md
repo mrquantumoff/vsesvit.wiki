@@ -2,7 +2,7 @@ Vsesvit is a web browser for Windows 11 and Linux, written in Rust. This wiki co
 
 ## Sync
 
-Vsesvit syncs bookmarks, history, open tabs, extensions, settings, search engines and site permissions between your devices through a sync server. Out of the box it uses `https://vsesvit-service.mrquantumoff.dev` and signs you in with Quadrant ID. You can run your own server instead, with any OpenID Connect provider for sign-in.
+Vsesvit syncs bookmarks, history, open tabs, extensions, settings, search engines and site permissions between your devices through a sync server. Out of the box the browser uses `https://vsesvit-service.mrquantumoff.dev`. You can run your own server instead, and sign people in with the OpenID Connect provider you choose.
 
 - [[Sync server setup|Sync-Server-Setup]]: run the server with Docker, put it behind HTTPS, register it with your sign-in provider, and point Vsesvit at it.
 - [[Sync server configuration|Sync-Server-Configuration]]: every environment variable.
