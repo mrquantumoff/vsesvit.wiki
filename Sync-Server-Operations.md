@@ -2,6 +2,8 @@
 
 The server keeps the last upload of each record, per account, and never reads or merges it. Merging happens in each browser. There are two tables:
 
+- **`sessions`.** One row per signed-in browser: the SHA-256 of its session token, the account, and when it was created and last used.
+- **`logins`.** Sign-ins under way, for ten minutes at most.
 - **`accounts`.** One row per (issuer, subject). Each row holds a sequence counter, the bytes and records the account stores, and when it was created.
 - **`records`.** Per account and record: the kind, the id and a SHA-256 of the id (the key), the body, its size, the write's sequence number and when it was written.
 
@@ -48,7 +50,7 @@ Each account may store up to [`MAX_ACCOUNT_BYTES`](Sync-Server-Configuration#max
 
 ## Deleting an account's data
 
-A user can do this from Settings, then Sync, then **Delete Data on Server…**, which also signs that device out. Any client with the user's token can also call `DELETE /v1/account`. That deletes all of the account's records and resets its usage to zero. The account row stays, and its sequence counter keeps counting, so every device's cursors stay valid and later uploads reach all of them. Devices keep their own copies, but upload only what changes from then on. To put everything back on the server, sign out and back in on a device.
+A user can do this from Settings, then Sync, then **Delete Data on Server…**, which also signs that device out. Any client with the user's session can also call `DELETE /v1/account`. That deletes all of the account's records and resets its usage to zero. The account row stays, and its sequence counter keeps counting, so every device's cursors stay valid and later uploads reach all of them. Devices keep their own copies, but upload only what changes from then on. To put everything back on the server, sign out and back in on a device.
 
 ## Logs
 
@@ -62,11 +64,9 @@ The server logs at `info`: startup, migrations, provider discovery, provider fai
 
 | Code | Meaning |
 |---|---|
-| `401` | The token is missing, expired, or refused by the provider. The browser refreshes it and retries once. |
-| `403` | The token doesn't name an accepted client. |
+| `401` | The session is missing, unknown, signed out, or ended after being idle. The browser asks the person to sign in again. |
 | `408` | The request took longer than 60 seconds. |
 | `413` | Too many records, or a record too large, in one upload. |
 | `429` | The reverse proxy's rate limit. |
-| `502` | The provider couldn't be reached, or answered unexpectedly. |
-| `503` | Too many checks with the provider are already running. |
+| `503` | Too many sign-ins are under way at once. |
 | `507` | The account's quota is full. |

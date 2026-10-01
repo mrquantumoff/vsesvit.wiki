@@ -6,11 +6,12 @@ The server reads its settings from environment variables, or from a `.env` file 
 | [`DATABASE_MAX_CONNECTIONS`](#database_max_connections) | `10` |
 | [`RUN_MIGRATIONS`](#run_migrations) | `true` |
 | [`BIND_ADDRESS`](#bind_address) | `0.0.0.0:8080` |
+| [`PUBLIC_URL`](#public_url) | required |
 | [`OIDC_ISSUER`](#oidc_issuer) | required |
 | [`OIDC_CLIENT_ID`](#oidc_client_id) | required |
+| [`OIDC_CLIENT_SECRET`](#oidc_client_secret) | none |
 | [`OIDC_SCOPES`](#oidc_scopes) | `openid profile` |
-| [`OIDC_REDIRECT_URIS`](#oidc_redirect_uris) | `http://127.0.0.1:47801/callback` … `47805` |
-| [`OIDC_ALLOWED_CLIENT_IDS`](#oidc_allowed_client_ids) | the value of `OIDC_CLIENT_ID` |
+| [`SESSION_IDLE_DAYS`](#session_idle_days) | `180` |
 | [`MAX_BATCH`](#max_batch) | `500` |
 | [`MAX_RECORD_BYTES`](#max_record_bytes) | `1048576` (1 MiB) |
 | [`MAX_REQUEST_BYTES`](#max_request_bytes) | `33554432` (32 MiB) |
@@ -51,27 +52,29 @@ The address and port to listen on. Put a reverse proxy with HTTPS in front of th
 
 ## Sign-in
 
+### `PUBLIC_URL`
+
+Required. The address browsers reach this server at, such as `https://vsesvit-service.mrquantumoff.dev`: the same one people enter in Vsesvit's Sync settings. Your provider sends people back to `{PUBLIC_URL}/v1/auth/callback`, so that is the redirect URI to register. Use the public HTTPS address in front of your reverse proxy, not the container's own. A path is kept (`https://example.com/sync`), a trailing slash doesn't matter, and plain HTTP is accepted only for `localhost` or a loopback IP.
+
 ### `OIDC_ISSUER`
 
-Required. The provider's issuer URL, exactly as its `/.well-known/openid-configuration` states it. There is no default: which provider signs people in is always your choice. [[Sync server setup|Sync-Server-Setup#find-your-issuer-url]] shows how to find it. It must use HTTPS. The one exception is plain HTTP on `localhost` or a loopback IP, for a provider you run on the same machine. The userinfo endpoint named in the discovery document must follow the same rule. The server fetches discovery on the first request that needs it, not at startup, so a provider that is down doesn't stop the server from starting.
+Required. The provider's issuer URL, exactly as its `/.well-known/openid-configuration` states it. There is no default: which provider signs people in is always your choice. [[Sync server setup|Sync-Server-Setup#find-your-issuer-url]] shows how to find it. It must use HTTPS. The one exception is plain HTTP on `localhost` or a loopback IP, for a provider you run on the same machine. The endpoints named in the discovery document must follow the same rule. The server fetches discovery on the first sign-in, not at startup, so a provider that is down doesn't stop the server from starting.
 
 ### `OIDC_CLIENT_ID`
 
-The client that Vsesvit signs in as: the public client you registered with the provider. The server hands it to browsers in `/v1/info`.
+The client this server signs people in as, registered with the provider. Browsers never see it.
+
+### `OIDC_CLIENT_SECRET`
+
+The client's secret, for a confidential client; it is sent to the provider's token endpoint in the request body (`client_secret_post`). Leave it unset for a public client. The server uses PKCE either way. It never appears in logs.
 
 ### `OIDC_SCOPES`
 
-The scopes the browser asks for. They must include `openid`: the server identifies users through the provider's userinfo endpoint, which needs it. `profile` lets Settings show the user's name.
+The scopes the server asks the provider for. They must include `openid`: the server learns who signed in from the provider's userinfo endpoint, which needs it. `profile` lets Settings show the person's name.
 
-### `OIDC_REDIRECT_URIS`
+### `SESSION_IDLE_DAYS`
 
-The loopback redirect URIs registered for the client, in the order the browser tries them. Each one must be `http`, with a loopback IP literal (`127.0.0.1` or `[::1]`) and a port. The browser listens on the first port it can bind, and receives the provider's answer there. There are several because some providers match the port exactly, and another program might be using one.
-
-### `OIDC_ALLOWED_CLIENT_IDS`
-
-The clients an access token may name. A token is accepted only if it's a JWT whose `client_id` and `azp` claims name nothing outside this list. Without this check, any other app the user signed in to with the same provider could read and write their browser data with its own token.
-
-`*` turns the check off. That is only for providers whose access tokens are opaque. See [[How sync sign-in works|Sync-Sign-In]].
+A browser's session ends after this many days without a request, 1 to 3650. A device that syncs at all keeps its session; one left unused for longer signs in again.
 
 ## Limits
 

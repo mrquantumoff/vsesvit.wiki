@@ -1,16 +1,15 @@
 This page takes you from nothing to a sync server your browsers use. You need a Linux host with Docker, a domain name, and an OpenID Connect provider where you can register an app. The server has no default provider: you choose one and set it with `OIDC_ISSUER`.
 
-## 1. Register Vsesvit with your provider
+## 1. Register the server with your provider
 
-The server doesn't sign anyone in. It tells the browser which provider and client to use, and the browser signs in there. So first register a client with the provider:
+Browsers sign in to your sync server, and the server signs them in with your provider. Vsesvit never talks to the provider itself. So register the **server** as a client with the provider:
 
-- **Client type.** Public, with no client secret.
-- **Grant.** Authorization code with PKCE (S256), plus refresh tokens.
-- **Scopes.** `openid profile`. `openid` is required, because the server identifies users through the provider's userinfo endpoint.
-- **Redirect URIs.** `http://127.0.0.1:47801/callback`, then the same with ports 47802, 47803, 47804 and 47805. The browser listens on the first of these ports that is free. If you register other URIs, set [`OIDC_REDIRECT_URIS`](Sync-Server-Configuration#oidc_redirect_uris) to match.
-- **Access tokens.** They should be JWTs that name the client in `client_id` or `azp`. Many providers can be set to issue them. If yours only issues opaque access tokens, read [[How sync sign-in works|Sync-Sign-In]] before setting `OIDC_ALLOWED_CLIENT_IDS=*`.
+- **Client type.** Confidential, with a client secret. A public client works too: the server uses PKCE either way.
+- **Grant.** Authorization code.
+- **Scopes.** `openid profile`. `openid` is required, because the server learns who signed in from the provider's userinfo endpoint.
+- **Redirect URI.** `https://<your server>/v1/auth/callback`: your [`PUBLIC_URL`](Sync-Server-Configuration#public_url) followed by `/v1/auth/callback`. For `vsesvit-service.mrquantumoff.dev`, that's `https://vsesvit-service.mrquantumoff.dev/v1/auth/callback`.
 
-Keep the client id the provider gives you: it goes in `OIDC_CLIENT_ID`. Some providers match redirect URIs exactly, port included, which is why the ports are fixed.
+Keep the client id and secret the provider gives you. They go in `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET`, on the server only.
 
 ### Find your issuer URL
 
@@ -32,11 +31,9 @@ The answer must include `issuer`, `authorization_endpoint`, `token_endpoint` and
 
 Your provider's documentation or admin console names its issuer too, often as "OpenID configuration" or "discovery URL" (the issuer followed by `/.well-known/openid-configuration`).
 
-Then look at one of the provider's access tokens. A JWT is three base64url parts joined by dots, and the middle one decodes to its claims. If it has `client_id` or `azp` set to your client id, the default `OIDC_ALLOWED_CLIENT_IDS` works. If the access tokens are opaque, see [[How sync sign-in works|Sync-Sign-In#opaque-access-tokens]].
-
 ## 2. Run the server
 
-The image is `ghcr.io/mrquantumoff/vsesvit-sync-server`. Tags are `latest` for main and a version such as `0.2.0` for each release. It's a small Alpine image with a statically linked server. It listens on port 8080 and runs as an unprivileged user.
+The image is `ghcr.io/mrquantumoff/vsesvit-sync-server`. Tags are `latest` for main and a version such as `0.4.0` for each release. It's a small Alpine image with a statically linked server. It listens on port 8080 and runs as an unprivileged user.
 
 ### With SQLite
 
@@ -46,9 +43,11 @@ SQLite is the simplest option and is enough for a household or a small group. Th
 docker run -d --name vsesvit-sync --restart unless-stopped \
   -p 127.0.0.1:8080:8080 \
   -v vsesvit-sync:/data \
+  -e PUBLIC_URL=https://<your server> \
   -e OIDC_ISSUER=<your issuer URL> \
   -e OIDC_CLIENT_ID=<your client id> \
-  ghcr.io/mrquantumoff/vsesvit-sync-server:0.2.0
+  -e OIDC_CLIENT_SECRET=<your client secret> \
+  ghcr.io/mrquantumoff/vsesvit-sync-server:0.4.0
 ```
 
 ### With Postgres
@@ -56,8 +55,10 @@ docker run -d --name vsesvit-sync --restart unless-stopped \
 For many users, use Postgres. [`server/compose.yaml`](https://github.com/mrquantumoff/vsesvit/blob/main/server/compose.yaml) runs both containers. Put the settings in a `.env` file next to it:
 
 ```bash
+PUBLIC_URL=https://<your server>
 OIDC_ISSUER=<your issuer URL>
 OIDC_CLIENT_ID=<your client id>
+OIDC_CLIENT_SECRET=<your client secret>
 POSTGRES_PASSWORD=<output of: openssl rand -hex 24>
 ```
 
@@ -75,7 +76,7 @@ Keep that password. Postgres sets it when the database is created and ignores la
 curl http://127.0.0.1:8080/v1/info
 ```
 
-It answers with the provider, the client id and the limits. `docker logs vsesvit-sync` shows the migrations it applied and the address it listens on. If a setting is missing or wrong, such as `OIDC_ISSUER`, the server exits at startup with a message naming the variable. The first request that needs the provider fetches its discovery document, and the log says `discovered the sign-in provider`. If the issuer is wrong, that request fails with `502` and the log says why.
+It answers with the protocol version and the limits; it names no provider, because browsers never need one. `docker logs vsesvit-sync` shows the migrations it applied and the address it listens on. If a setting is missing or wrong, such as `OIDC_ISSUER`, the server exits at startup with a message naming the variable. The first sign-in fetches the provider's discovery document, and the log says `discovered the sign-in provider`. If the issuer is wrong, that sign-in shows an error page and the log says why.
 
 ## 3. Put it behind HTTPS
 
@@ -113,7 +114,7 @@ On each device:
 
 1. Open Settings. Sync is the first page.
 2. Enter your server's address, such as `https://sync.example.com`, in **Sync server**. You can only change it while signed out.
-3. Click **Sign In**. Your provider's page opens in a new tab.
+3. Click **Sign In**. A new tab opens on your server, which sends it on to your provider's sign-in page.
 4. After you sign in, the tab says you can close it, and Settings shows who is signed in.
 
 The first sync starts right away. After that, Vsesvit syncs every minute while it runs, and whenever you click **Sync Now**. Sign in with the same account on every device.

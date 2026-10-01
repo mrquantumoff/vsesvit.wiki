@@ -1,38 +1,32 @@
-This page explains how a browser signs in to a sync server, and what the server checks on each request.
+This page explains how a browser signs in to a sync server. In short: Vsesvit signs in to the **sync server**, and the server signs the person in with its provider. The browser never learns who the provider is, and holds no client id, secret or provider token. Any copy of Vsesvit works with any server.
 
-## The browser
+## The flow
 
-1. The browser asks the server for `/v1/info`, which names the provider, the client id, the scopes and the loopback redirect URIs.
-2. It fetches the provider's `/.well-known/openid-configuration`, and checks that the issuer matches the one the server named.
-3. It starts listening on the first free redirect port.
-4. It opens the provider's sign-in page in a new tab. The request uses the authorization code flow with PKCE (RFC 7636) and a random `state`.
-5. The provider sends the tab back to `http://127.0.0.1:<port>/callback`. The browser checks `state` and trades the code and its PKCE verifier for tokens. This follows RFC 8252, the standard for native apps.
-6. The access and refresh tokens are kept in the profile, encrypted with a per-profile key that the OS protects (see [[Using sync|Using-Sync#where-your-sign-in-is-kept]]). The browser refreshes the access token shortly before it expires, and again if the server refuses it. If the provider refuses the refresh token, Settings asks the user to sign in again.
+The sync server is an OAuth 2.0 authorization server for the browser (the authorization code flow with PKCE for native apps, RFC 7636 and RFC 8252), and an OpenID Connect client of its provider.
 
-Signing out forgets the account on that device, and asks the provider to revoke the refresh token if it offers a revocation endpoint.
+1. The browser asks the server for `/v1/info` and checks it speaks the same protocol.
+2. It starts listening on a free loopback port, and opens the server's `/v1/auth/authorize` in a new tab with that port as the `redirect_uri`, a random `state`, and a PKCE challenge.
+3. The server records the sign-in and sends the tab on to the provider, as its client: its own client id, its PKCE challenge, and `{PUBLIC_URL}/v1/auth/callback` as the redirect.
+4. The person signs in at the provider, which sends the tab back to the server's callback.
+5. The server trades the provider's code for an access token (with its client secret, if it has one), and asks the provider's userinfo endpoint who it belongs to. The account is that `sub` at that provider.
+6. The server sends the tab to the browser's loopback address with a one-time code and the browser's `state`. The tab says the browser is finishing the sign-in.
+7. The browser trades the code, with its PKCE verifier, at `/v1/auth/token` for a session: a random token the server stores only as a hash.
 
-The sync when the browser quits never refreshes tokens. The browser gives it at most 3 seconds, and a refresh abandoned halfway would lose the new refresh token and sign the device out. So when the access token is about to expire, that final sync doesn't run.
+A one-time code works once, within two minutes, and only with the verifier of the browser that started the sign-in. A sign-in left at the provider expires after ten minutes.
 
-## The server
+## Why it is built this way
 
-On each request, the server takes the bearer token and does the following:
+- **Server-agnostic browsers.** The browser needs nothing but the server's address. Whoever runs the server chooses the provider, and can change it without touching any browser.
+- **Secrets stay on the server.** The server can be a confidential client with a secret; a browser can't keep one.
+- **One redirect URI.** The provider only needs the server's HTTPS callback registered. The browser's loopback port can be anything, because the server, not the provider, sends the tab there.
+- **No sign-in phishing.** If someone sends you a link to a sign-in they started, the code still goes to your own computer's loopback address, where nothing of theirs is listening.
+- **Why userinfo.** Every OpenID Connect provider's userinfo answers the same way, and its `sub` is the stable user id. An access token's own `sub` need not be the user: some providers put the granted scopes there.
 
-1. If the token was checked in the last five minutes, the server reuses that answer. A token the provider refused is remembered for one minute.
-2. If `OIDC_ALLOWED_CLIENT_IDS` isn't `*`, the token must be a JWT whose `client_id` and `azp` claims name nothing outside that list. Otherwise the request fails with `403`.
-3. If the JWT has already expired, the request fails with `401` without asking the provider.
-4. The server asks the provider's userinfo endpoint about the token. At most 32 of these calls run at once, the server doesn't follow redirects, and it refuses answers over 64 KiB.
-5. The account is the pair (issuer, userinfo `sub`). It's created on its first request.
+## Sessions
 
-### Why userinfo, and not a local JWT check
+Every request for records carries the session. The provider sees one request per sign-in and none for syncing.
 
-Every OpenID Connect provider's userinfo answers the same way. It accepts opaque tokens and JWTs alike, it refuses revoked tokens, and its `sub` is the stable user id. A local JWT check can't promise any of that. An access token's own `sub` need not be the user: some providers put the granted scopes there, and the user's id appears only in the ID token and in userinfo. Signing keys and claim names also vary from one provider to another.
-
-The claims in step 2 are read without checking the token's signature. That's safe because of step 4: a token edited to name a different client no longer matches its signature, so the provider's userinfo refuses it.
-
-### Opaque access tokens
-
-Userinfo doesn't say which app a token was issued to. With opaque tokens, the server can't tell your browser's token from one that another app got from the same provider for the same user. `OIDC_ALLOWED_CLIENT_IDS=*` accepts such tokens and gives up that protection. If your provider supports it, configure it to issue JWT access tokens (RFC 9068) instead.
-
-### Revocation
-
-A token revoked at the provider keeps working on the server for up to five minutes, because of the cache.
+- **Sign out.** Signing out of sync in Settings ends that device's session on the server (`DELETE /v1/auth/session`). Other devices stay signed in.
+- **Idle sessions.** A session unused for [`SESSION_IDLE_DAYS`](Sync-Server-Configuration#session_idle_days) ends, and that device signs in again.
+- **On the device.** The session is kept in the profile, encrypted with a per-profile key the OS protects (see [[Using sync|Using-Sync#where-your-sign-in-is-kept]]).
+- **At the provider.** Disabling someone at the provider doesn't end their sync sessions. To do that, delete their rows from the server's `sessions` table.

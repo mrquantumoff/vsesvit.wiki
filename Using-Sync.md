@@ -4,7 +4,7 @@ Sync keeps your bookmarks, history, open tabs, extensions and settings the same 
 
 1. Open Settings, then **Sync**, right after General.
 2. **Sync server** shows the server this device uses. The default is `https://vsesvit-service.mrquantumoff.dev`. To use another one, such as your own, enter its address. You can change it only while signed out.
-3. Click **Sign In**. Your sign-in provider's page opens in a new tab.
+3. Click **Sign In**. A new tab opens on the sync server, which sends you on to its sign-in page.
 4. Sign in there. The tab says you can close it, and Settings shows who you're signed in as.
 
 The first-run welcome offers the same step, so a new install can sign in right away, or skip it.
@@ -47,7 +47,7 @@ A device's name comes from its `device.name` preference, or its computer name wh
 
 ## Where your sign-in is kept
 
-Vsesvit keeps the tokens from your sign-in in the profile, encrypted with a key that only this device's user account can use:
+Vsesvit keeps this device's sync session in the profile, encrypted with a key that only this device's user account can use:
 
 - **Windows:** the key is protected by DPAPI, tied to your Windows account.
 - **Linux:** the key lives in the system keyring (GNOME Keyring or KWallet) as "Vsesvit Safe Storage".
@@ -58,7 +58,7 @@ Vsesvit keeps the tokens from your sign-in in the profile, encrypted with a key 
 
 | Settings says | What to do |
 |---|---|
-| Sign in again to keep syncing | Your provider no longer accepts this device's sign-in, for example after a password change. Click **Sign In**. |
+| Sign in again to keep syncing | The server ended this device's session: it was signed out elsewhere, or went unused too long. Click **Sign In**. |
 | Sync failed: could not reach … | The server or your connection is down. Sync retries every minute. |
 | Sync failed: the server answered 507 | Your account is over the server's storage quota. Ask whoever runs the server. |
 | The system keyring is locked | Unlock your keyring (Linux) and click **Sync Now**. |
